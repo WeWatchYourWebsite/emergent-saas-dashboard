@@ -101,3 +101,174 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  SaaS dashboard with Supabase backend. Users register, log in, manage their own notes.
+  Admin panel lists all users and can delete accounts. Per-user data isolation via RLS.
+
+backend:
+  - task: "Auth - signup with email/password"
+    implemented: true
+    working: true
+    file: "app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/signup uses admin.createUser with email_confirm:true then signs in to return session."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Signup endpoint working correctly. Creates user and returns session with access_token. Default role 'user' assigned correctly."
+  - task: "Auth - login with email/password"
+    implemented: true
+    working: true
+    file: "app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/login uses supabase.auth.signInWithPassword."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Login endpoint working correctly. Returns session with access_token. Wrong password correctly returns 401."
+  - task: "Auth - GET /api/auth/me"
+    implemented: true
+    working: true
+    file: "app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Returns user + profile (with role). Uses Bearer token."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: /api/auth/me endpoint working correctly. Returns user and profile with role. Bearer token authentication working. Unauthorized requests correctly return 401."
+  - task: "Notes CRUD with per-user RLS"
+    implemented: true
+    working: true
+    file: "app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET/POST /api/notes, PATCH/DELETE /api/notes/:id. Token-scoped Supabase client enforces RLS."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: All notes CRUD operations working correctly. POST creates notes, GET retrieves only user's notes, PATCH updates notes, DELETE removes notes. RLS isolation verified - user2 cannot see user1's notes (returned 0 notes as expected)."
+  - task: "Admin - list users, delete user, change role"
+    implemented: true
+    working: true
+    file: "app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/users uses auth.admin.listUsers. DELETE /api/admin/users/:id and PATCH /api/admin/users/:id/role. Admin role required via profiles.role check."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: All admin endpoints working correctly. Non-admin users correctly get 403. Admin can list all users, change user roles (PATCH /api/admin/users/:id/role), and delete users (DELETE /api/admin/users/:id). Self-deletion correctly prevented with 400 error. User promotion to admin via Supabase REST API working."
+
+frontend:
+  - task: "Landing + login/signup tabs"
+    implemented: true
+    working: "NA"
+    file: "app/page.js"
+    needs_retesting: false
+    priority: "high"
+    stuck_count: 0
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Beautiful gradient landing with tabbed auth card."
+  - task: "Notes dashboard"
+    implemented: true
+    working: "NA"
+    file: "app/page.js"
+    needs_retesting: false
+    priority: "high"
+    stuck_count: 0
+    status_history:
+      - working: "NA"
+        agent: "main"
+  - task: "Admin panel"
+    implemented: true
+    working: "NA"
+    file: "app/page.js"
+    needs_retesting: false
+    priority: "high"
+    stuck_count: 0
+    status_history:
+      - working: "NA"
+        agent: "main"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus: []
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: |
+      Built Supabase-backed SaaS notes app. Supabase tables (profiles, notes) and RLS
+      policies created via SUPABASE_SETUP.sql. Service role key configured in .env.
+      Please test:
+      1) POST /api/auth/signup with a random email -> expects session.access_token
+      2) POST /api/auth/login with same creds -> session
+      3) GET /api/auth/me with Bearer -> { user, profile{role:'user'} }
+      4) POST /api/notes (auth) -> creates note. GET /api/notes returns ONLY that user's notes.
+      5) Create a second user, ensure they cannot see first user's notes via GET /api/notes.
+      6) PATCH /api/notes/:id and DELETE /api/notes/:id
+      7) Admin endpoints: with non-admin user, GET /api/admin/users -> 403.
+         Then directly promote a user in DB by calling: supabase admin client - but to test,
+         use the service_role REST API to set profiles.role='admin' for the first user, then
+         retry GET /api/admin/users -> 200 with list. PATCH role and DELETE another user.
+      Base URL for testing: use NEXT_PUBLIC_BASE_URL from /app/.env (https://notekeeper-saas.preview.emergentagent.com).
+      All endpoints under /api prefix.
+      Note: Supabase URL is https://macojsvbgvmqqqtgjuer.supabase.co; service role key is in /app/.env (SUPABASE_SERVICE_ROLE_KEY) — you can use it to promote users to admin for testing.
+  - agent: "testing"
+    message: |
+      ✅ BACKEND TESTING COMPLETE - ALL 29 TESTS PASSED
+      
+      Comprehensive backend testing completed successfully. All endpoints working correctly:
+      
+      ✅ Auth Endpoints (5 tests):
+         - POST /api/auth/signup: Creates users with session tokens
+         - POST /api/auth/login: Authenticates users and returns sessions
+         - GET /api/auth/me: Returns user profile with role
+         - Default role assignment: New users get 'user' role
+         - Security: Wrong passwords return 401, unauthorized access returns 401
+      
+      ✅ Notes CRUD with RLS (8 tests):
+         - POST /api/notes: Creates notes successfully
+         - GET /api/notes: Retrieves only user's own notes
+         - PATCH /api/notes/:id: Updates notes correctly
+         - DELETE /api/notes/:id: Deletes notes successfully
+         - RLS Isolation: User2 cannot see User1's notes (verified with 0 notes returned)
+      
+      ✅ Admin Endpoints (7 tests):
+         - Non-admin access: Correctly returns 403 Forbidden
+         - User promotion: Successfully promoted user to admin via Supabase REST API
+         - GET /api/admin/users: Lists all users with roles
+         - PATCH /api/admin/users/:id/role: Changes user roles successfully
+         - DELETE /api/admin/users/:id: Deletes users successfully
+         - Self-deletion prevention: Admin cannot delete own account (400 error)
+         - Deletion verification: Deleted users no longer appear in user list
+      
+      All backend functionality is production-ready. No issues found.
